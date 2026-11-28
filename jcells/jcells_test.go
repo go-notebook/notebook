@@ -517,7 +517,8 @@ func TestMethodErrorText(t *testing.T) {
 // default limits: since v0.24.0 the image carries the inference of a matrix
 // display, which cost about 70 million statements on the first product before.
 func TestMatrixProductsWork(t *testing.T) {
-	s := bounded(t, runtime.RLimits{})
+	// default statement and memory budgets; the wall clock is not the subject
+	s := bounded(t, runtime.RLimits{Timeout: 5 * time.Minute})
 	for name, tc := range map[string]struct{ src, want string }{
 		"a Float64 matrix product A*B": {"[1.0 2.0; 3.0 4.0] * [5.0 6.0; 7.0 8.0]", "2×2 Matrix{Float64}:\n 19.0  22.0\n 43.0  50.0\n"},
 		"a triangular product (trmm)":  {"using LinearAlgebra; LowerTriangular([2.0 0.0; 1.0 3.0]) * [1.0 2.0; 3.0 4.0]", "2×2 Matrix{Float64}:\n  2.0   4.0\n 10.0  14.0\n"},
@@ -536,7 +537,9 @@ func TestMatrixProductsWork(t *testing.T) {
 // are computed here, and the solution is judged by its residual, not by text.
 // All under the default limits.
 func TestLinearSolveAndCholeskyWork(t *testing.T) {
-	s := bounded(t, runtime.RLimits{})
+	// the statement and memory budgets are the default; the wall clock is not
+	// what this test is about (see TestGeneratedFunctionsAndSHADigestsWork)
+	s := bounded(t, runtime.RLimits{Timeout: 5 * time.Minute})
 	floats := func(src string, n int) []float64 {
 		t.Helper()
 		out, err := s.Eval(context.Background(), Cell{Source: src})

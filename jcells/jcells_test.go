@@ -108,10 +108,10 @@ func TestImageIsPinned(t *testing.T) {
 	if err != nil || d != pinned {
 		t.Fatalf("Digest %q does not parse: %v", Digest, err)
 	}
-	if Version != "v0.25.0" || Digest != "a1460281911fa0bc0ec8c9b42180f698998cea9b41e51a4c95237b6c75c007db" {
+	if Version != "v0.26.0" || Digest != "20c364d840d0112624ba0a76d934ee12bb01578dafee894054e17d4a847ee231" {
 		t.Fatalf("the pinned image changed: %s %s (moving it is a decision: go.mod, images.sum, this test)", Version, Digest)
 	}
-	if want := "julia-image-v0.25.0.bin"; interp.ImageAssetName(Version) != want {
+	if want := "julia-image-v0.26.0.bin"; interp.ImageAssetName(Version) != want {
 		t.Fatalf("asset %s", interp.ImageAssetName(Version))
 	}
 	old := fetchKernel
@@ -517,7 +517,8 @@ func TestMethodErrorText(t *testing.T) {
 // default limits: since v0.24.0 the image carries the inference of a matrix
 // display, which cost about 70 million statements on the first product before.
 func TestMatrixProductsWork(t *testing.T) {
-	s := bounded(t, runtime.RLimits{})
+	// default statement and memory budgets; the wall clock is not the subject
+	s := bounded(t, runtime.RLimits{Timeout: 5 * time.Minute})
 	for name, tc := range map[string]struct{ src, want string }{
 		"a Float64 matrix product A*B": {"[1.0 2.0; 3.0 4.0] * [5.0 6.0; 7.0 8.0]", "2×2 Matrix{Float64}:\n 19.0  22.0\n 43.0  50.0\n"},
 		"a triangular product (trmm)":  {"using LinearAlgebra; LowerTriangular([2.0 0.0; 1.0 3.0]) * [1.0 2.0; 3.0 4.0]", "2×2 Matrix{Float64}:\n  2.0   4.0\n 10.0  14.0\n"},
@@ -536,7 +537,9 @@ func TestMatrixProductsWork(t *testing.T) {
 // are computed here, and the solution is judged by its residual, not by text.
 // All under the default limits.
 func TestLinearSolveAndCholeskyWork(t *testing.T) {
-	s := bounded(t, runtime.RLimits{})
+	// the statement and memory budgets are the default; the wall clock is not
+	// what this test is about (see TestGeneratedFunctionsAndSHADigestsWork)
+	s := bounded(t, runtime.RLimits{Timeout: 5 * time.Minute})
 	floats := func(src string, n int) []float64 {
 		t.Helper()
 		out, err := s.Eval(context.Background(), Cell{Source: src})
@@ -584,6 +587,36 @@ func TestLinearSolveAndCholeskyWork(t *testing.T) {
 	_, err := s.Eval(context.Background(), Cell{Source: "[1.0 2.0; 2.0 4.0] \\ [1.0, 2.0]"})
 	if msg := cellErr(t, err); !strings.Contains(msg, "SingularException") {
 		t.Errorf("singular solve: message %q lacks SingularException", msg)
+	}
+}
+
+// Since v0.26.0 (go-embedded-julia#128, closing #126) a @generated function's
+// body runs, and SHA-1, SHA-256 and SHA-512 give the FIPS 180-4 digests. The
+// expectations are the standard's own example vectors for "abc". The statement
+// and memory limits are the default; the time limit is 5 minutes, as
+// sharedSession's, because the first use of SHA compiles a lot of Julia, which
+// takes 20 s under -race on a laptop and more than the default 30 s on a runner.
+func TestGeneratedFunctionsAndSHADigestsWork(t *testing.T) {
+	s := bounded(t, runtime.RLimits{Timeout: 5 * time.Minute})
+	eval := func(src string) string {
+		t.Helper()
+		out, err := s.Eval(context.Background(), Cell{Source: src})
+		if err != nil {
+			t.Fatalf("%s: %v", src, err)
+		}
+		return strings.TrimSpace(out.Stdout)
+	}
+	if got := eval("@generated function gen1(x)\n    :(x + 1)\nend\nprintln(gen1(1))"); got != "2" {
+		t.Errorf("@generated gen1(1) printed %q, want 2", got)
+	}
+	for name, tc := range map[string]struct{ fn, want string }{
+		"SHA-1":   {"sha1", "a9993e364706816aba3e25717850c26c9cd0d89d"},
+		"SHA-256": {"sha256", "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"},
+		"SHA-512": {"sha512", "ddaf35a193617abacc417349ae20413112e6fa4e89a97ea20a9eeee64b55d39a2192992a274fc1a836ba3c23a3feebbd454d4423643ce80e2a9ac94fa54ca49f"},
+	} {
+		if got := eval("using SHA\nprintln(bytes2hex(" + tc.fn + "(\"abc\")))"); got != tc.want {
+			t.Errorf("%s of abc = %q, want %q", name, got, tc.want)
+		}
 	}
 }
 

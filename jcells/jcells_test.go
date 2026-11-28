@@ -589,9 +589,12 @@ func TestLinearSolveAndCholeskyWork(t *testing.T) {
 
 // Since v0.26.0 (go-embedded-julia#128, closing #126) a @generated function's
 // body runs, and SHA-1, SHA-256 and SHA-512 give the FIPS 180-4 digests. The
-// expectations are the standard's own example vectors for "abc". Default limits.
+// expectations are the standard's own example vectors for "abc". The statement
+// and memory limits are the default; the time limit is 5 minutes, as
+// sharedSession's, because the first use of SHA compiles a lot of Julia, which
+// takes 20 s under -race on a laptop and more than the default 30 s on a runner.
 func TestGeneratedFunctionsAndSHADigestsWork(t *testing.T) {
-	s := bounded(t, runtime.RLimits{})
+	s := bounded(t, runtime.RLimits{Timeout: 5 * time.Minute})
 	eval := func(src string) string {
 		t.Helper()
 		out, err := s.Eval(context.Background(), Cell{Source: src})

@@ -17,6 +17,31 @@ import (
 	"github.com/go-notebook/notebook/kernel"
 )
 
+// A client that goes away while its stream waits for a change ends the
+// handler. The request's context is already cancelled and the page has not
+// moved past the version the client has, so the only way out of the wait is
+// the context: no timing decides which branch runs (notebook#62).
+func TestEventsEndsWhenTheClientIsGone(t *testing.T) {
+	l := newLive(newEditor(filepath.Join(t.TempDir(), "nb.md")))
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	req := httptest.NewRequest("GET", "/events?v=0", nil).WithContext(ctx)
+	rec := httptest.NewRecorder()
+	done := make(chan struct{})
+	go func() {
+		l.events(rec, req)
+		close(done)
+	}()
+	select {
+	case <-done:
+	case <-time.After(10 * time.Second):
+		t.Fatal("events did not return for a cancelled request")
+	}
+	if rec.Body.Len() != 0 {
+		t.Errorf("a stream with no change wrote %q", rec.Body.String())
+	}
+}
+
 func TestLiveHandler(t *testing.T) {
 	l := newLive(newEditor(filepath.Join(t.TempDir(), "nb.md")))
 	srv := httptest.NewServer(l)

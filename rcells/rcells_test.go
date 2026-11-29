@@ -357,7 +357,7 @@ func TestEval(t *testing.T) {
 	}
 	out, err = s.Eval(context.Background(), Cell{Source: "cat('before\\n')\nstop('boom')\n"})
 	var ce runtime.CellError
-	if !errors.As(err, &ce) || ce.CellError() != "Error: boom" || out.Stdout != "before\n" {
+	if !errors.As(err, &ce) || ce.CellError() != "Error: boom" || err.Error() != ce.CellError() || out.Stdout != "before\n" {
 		t.Errorf("%+v, %v", out, err)
 	}
 	if out, err = s.Eval(context.Background(), Cell{Source: "x <- <- 1"}); err == nil || out != (Output{}) {

@@ -39,16 +39,25 @@ jobs:
       - name: rcells and fcells build for WebAssembly (the playground's core runs R and Fortran cells with them)
         shell: bash
         run: GOOS=js GOARCH=wasm go build ./rcells ./fcells ./runtime
-      - name: Test + 100% coverage gate
+      - name: Test
         shell: bash
         run: |
           COVERPKG=$(go list ./... | paste -sd, -)
           go test -timeout 25m -race -coverpkg="$COVERPKG" -coverprofile=cover.out ./...
-          go tool cover -func=cover.out | tail -n 25
-          cov=$(go tool cover -func=cover.out | tail -1 | awk '{print $3}' | tr -d '%')
-          echo "coverage: ${cov}%"
-          awk -v t="$cov" 'BEGIN { exit !(t+0 >= 100.0) }' || {
-            echo "::error::coverage ${cov}% < 100%"; exit 1; }
+      # Not `go tool cover -func | tail -1`: that total is rounded to one
+      # decimal, so up to ~1 statement in 2000 missed still reads 100.0% and a
+      # second one reads 99.9% (issue 62). covgate counts statements and names
+      # each block that no test ran.
+      - name: 100% coverage gate
+        shell: bash
+        run: go run ./internal/covgate cover.out
+      - name: keep the coverage profile of a failed run
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: coverage-${{ matrix.os }}
+          path: cover.out
+          if-no-files-found: ignore
 
   security:
     name: govulncheck + fuzz

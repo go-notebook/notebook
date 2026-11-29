@@ -40,8 +40,8 @@ import (
 // main has the line, the v0.15.0 tag's own copy does not). Moving to another release is changing
 // both here, with the module's version in go.mod.
 const (
-	Version = "v0.26.0"
-	Digest  = "20c364d840d0112624ba0a76d934ee12bb01578dafee894054e17d4a847ee231"
+	Version = "v0.27.0"
+	Digest  = "7df48f40be188d010e47438654d09570997903834ec851ef4884c14afdc2144b"
 )
 
 // pinned is Digest as the kernel takes it; TestImageIsPinned checks that the

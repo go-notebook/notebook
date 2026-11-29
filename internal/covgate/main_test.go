@@ -60,18 +60,21 @@ func TestGateEmptyProfileIsNotAPass(t *testing.T) {
 }
 
 func TestGateRefusesWhatItCannotRead(t *testing.T) {
-	for name, body := range map[string]string{
-		"no mode":   "a.go:1.1,2.2 1 1\n",
-		"fields":    "mode: set\na.go:1.1,2.2 1\n",
-		"statments": "mode: set\na.go:1.1,2.2 x 1\n",
-		"count":     "mode: set\na.go:1.1,2.2 1 y\n",
-		"negative":  "mode: set\na.go:1.1,2.2 1 -1\n",
+	for _, tc := range []struct{ name, body, want string }{
+		{"many", "mode: set\na.go:1.1,2.2 1 1 1\n", "has a bad count"},
+		{"no fields", "mode: set\nnothing\n", "is not a block"},
+		{"no mode", "a.go:1.1,2.2 1 1\n", "line 1:"},
+		{"statements", "mode: set\na.go:1.1,2.2 x 1\n", "has a bad count"},
+		{"count", "mode: set\na.go:1.1,2.2 1 y\n", "has a bad count"},
+		{"negative", "mode: set\na.go:1.1,2.2 1 -1\n", "has a bad count"},
+		{"neg stmts", "mode: set\na.go:1.1,2.2 -1 1\n", "has a bad count"},
+		{"few fields", "mode: set\na.go:1.1,2.2 1\n", `line 2: "a.go:1.1,2.2 1" is not a block`},
 	} {
-		if _, errs, err := runGate(t, profile(t, body)); err == nil || !strings.HasPrefix(errs, "covgate: ") {
-			t.Errorf("%s: %v %q", name, err, errs)
+		if _, errs, err := runGate(t, profile(t, tc.body)); err == nil || !strings.HasPrefix(errs, "covgate: ") || !strings.Contains(errs, tc.want) {
+			t.Errorf("%s: %v %q", tc.name, err, errs)
 		}
 	}
-	if _, errs, err := runGate(t, filepath.Join(t.TempDir(), "absent")); err == nil || !strings.HasPrefix(errs, "covgate: ") {
+	if _, errs, err := runGate(t, filepath.Join(t.TempDir(), "absent")); err == nil || !strings.HasPrefix(errs, "covgate: open ") || !errors.Is(err, os.ErrNotExist) {
 		t.Errorf("absent: %v %q", err, errs)
 	}
 	if _, _, err := runGate(t); err == nil {

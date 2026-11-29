@@ -112,20 +112,21 @@ func read(profile io.Reader) ([]block, error) {
 			}
 			continue
 		}
-		f := strings.Fields(line)
-		if len(f) != 3 {
+		where, rest, ok1 := strings.Cut(line, " ")
+		fstmts, fcount, ok2 := strings.Cut(rest, " ")
+		if !ok1 || !ok2 {
 			return nil, fmt.Errorf("line %d: %q is not a block", n, line)
 		}
-		stmts, err1 := strconv.Atoi(f[1])
-		count, err2 := strconv.Atoi(f[2])
+		stmts, err1 := strconv.Atoi(fstmts)
+		count, err2 := strconv.Atoi(fcount)
 		if err1 != nil || err2 != nil || stmts < 0 || count < 0 {
 			return nil, fmt.Errorf("line %d: %q has a bad count", n, line)
 		}
-		if b, ok := byWhere[f[0]]; ok {
+		if b, ok := byWhere[where]; ok {
 			b.count += count
 			continue
 		}
-		byWhere[f[0]] = &block{f[0], stmts, count}
+		byWhere[where] = &block{where, stmts, count}
 	}
 	if err := sc.Err(); err != nil {
 		return nil, err

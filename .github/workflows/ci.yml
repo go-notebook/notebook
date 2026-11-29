@@ -46,11 +46,11 @@ jobs:
           go test -timeout 25m -race -coverpkg="$COVERPKG" -coverprofile=cover.out ./...
       # Not `go tool cover -func | tail -1`: that total is rounded to one
       # decimal, so up to ~1 statement in 2000 missed still reads 100.0% and a
-      # second one reads 99.9% (issue 62). covgate counts statements and names
-      # each block that no test ran.
+      # second one reads 99.9% (issue 62). covblocks (go-fleettools/fleettools) counts
+      # blocks, names each one no test ran, and fails on an empty profile.
       - name: 100% coverage gate
         shell: bash
-        run: go run ./internal/covgate cover.out
+        run: go run github.com/go-fleettools/fleettools/cmd/covblocks@v0.201.0 --max 0 cover.out
       - name: keep the coverage profile of a failed run
         if: failure()
         uses: actions/upload-artifact@v7

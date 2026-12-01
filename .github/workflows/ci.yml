@@ -50,7 +50,7 @@ jobs:
       # blocks, names each one no test ran, and fails on an empty profile.
       - name: 100% coverage gate
         shell: bash
-        run: go run github.com/go-fleettools/fleettools/cmd/covblocks@v0.201.0 --max 0 cover.out
+        run: env "$(go -C "${{ github.workspace }}/tools/covblocks" tool -n github.com/go-fleettools/fleettools/cmd/covblocks)" --max 0 cover.out
       - name: keep the coverage profile of a failed run
         if: failure()
         uses: actions/upload-artifact@v7
@@ -68,7 +68,7 @@ jobs:
         with:
           go-version: '1.27.4'
       - name: govulncheck
-        run: go run golang.org/x/vuln/cmd/govulncheck@v1.8.0 ./...
+        run: env "$(go -C "${{ github.workspace }}/tools/govulncheck" tool -n golang.org/x/vuln/cmd/govulncheck)" ./...
       # The allocation bomb of an R cell is run by itself, in a binary built
       # first, with the Go heap limited by GOMEMLIMIT and the process's address
       # space by ulimit -v: a failure to refuse it (rcells.TestAllocBomb) must

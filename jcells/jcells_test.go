@@ -108,10 +108,10 @@ func TestImageIsPinned(t *testing.T) {
 	if err != nil || d != pinned {
 		t.Fatalf("Digest %q does not parse: %v", Digest, err)
 	}
-	if Version != "v0.28.0" || Digest != "ed35622426338902f3fd5bf512a5cec97b3c8531b66e52621c094dc13d0d042d" {
+	if Version != "v0.29.0" || Digest != "6f1aaf837f279eca58436ac1a3fdd59f64d3f7212dcb0b8361a0b33b6ef4cdd5" {
 		t.Fatalf("the pinned image changed: %s %s (moving it is a decision: go.mod, images.sum, this test)", Version, Digest)
 	}
-	if want := "julia-image-v0.28.0.bin"; interp.ImageAssetName(Version) != want {
+	if want := "julia-image-v0.29.0.bin"; interp.ImageAssetName(Version) != want {
 		t.Fatalf("asset %s", interp.ImageAssetName(Version))
 	}
 	old := fetchKernel
